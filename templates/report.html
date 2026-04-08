@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+/* ── Report controls ── */
+.rpt-bar {
+    margin-bottom: 24px;
+}
+.rpt-bar-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.rpt-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.rpt-month-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.rpt-month-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #f8f9fa;
+    border: 1px solid #e8e8e8;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+.rpt-month-item:hover { background: #eef2f7; }
+.rpt-month-item input[type="checkbox"] { cursor: pointer; }
+.rpt-month-item .sets-count { color: #888; font-size: 10px; margin-left: auto; }
+.rpt-check-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+.rpt-check-actions a {
+    color: #1F4E79;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+/* ── Report table ── */
+.rpt-table { width: 100%; border-collapse: collapse; }
+.rpt-table th {
+    background: #1F4E79;
+    color: white;
+    font-size: 11px;
+    padding: 8px 10px;
+    text-align: right;
+    white-space: nowrap;
+}
+.rpt-table th.left { text-align: left; }
+.rpt-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 12px;
+    text-align: right;
+    white-space: nowrap;
+}
+.rpt-table td:first-child { text-align: left; font-weight: 600; }
+.rpt-table tr.totals-row td {
+    border-top: 2px solid #1F4E79;
+    border-bottom: none;
+    font-weight: bold;
+    color: #1F4E79;
+    padding-top: 10px;
+}
+.rpt-table tr.invoiced td { background: #fff; }
+.rpt-table tr.pending td  { background: #FFF3CD; }
+.rpt-table tr.empty td    { color: #bbb; background: #fafafa; }
+
+/* ── Badges ── */
+.rpt-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: bold;
+}
+.rpt-badge-green  { background: #d4edda; color: #155724; }
+.rpt-badge-yellow { background: #fff3cd; color: #856404; }
+
+/* ── Split header colours ── */
+.yr1-head   { background: #1F4E79 !important; }
+.split-head { background: #375623 !important; }
+
+/* ── Budget grid ── */
+.budget-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+/* ── Print-only header ── */
+.print-header { display: none; }
+
+/* ── Print styles ── */
+@media print {
+    nav, .no-print { display: none !important; }
+    .page { padding: 12px !important; max-width: 100% !important; }
+    .card { box-shadow: none !important; border: 1px solid #ddd; page-break-inside: avoid; }
+    .print-header { display: block !important; text-align: center; margin-bottom: 24px; }
+}
+{% endblock %}
+
+{% block content %}
+
+{# ── Controls (hidden when printing) ── #}
+<div class="rpt-bar no-print">
+    <div class="rpt-bar-top">
+        <div>
+            <h1>Partner Report</h1>
+            <p class="subtitle">{{ shipments|length }} month(s) selected &bull; Generated {{ today }}</p>
+        </div>
+        <div class="rpt-actions">
+            <button class="btn btn-gray btn-sm" onclick="window.print()">Print</button>
+        </div>
+    </div>
+    <form method="GET" action="/report" id="rptForm">
+        <div class="rpt-check-actions">
+            <a onclick="rptToggle(true)">Select all</a>
+            <a onclick="rptToggle(false)">Deselect all</a>
+            <a onclick="rptToggleData()">Months with data</a>
+        </div>
+        <div class="rpt-month-grid">
+            {% for s in all_shipments %}
+            <label class="rpt-month-item">
+                <input type="checkbox" name="month_ids" value="{{ s.id }}"
+                       data-has-data="{{ 'true' if s.has_data else 'false' }}"
+                       {{ 'checked' if s.id in selected_ids else '' }}>
+                {{ s.month }}
+                <span class="sets-count">
+                    {% if s.total_sets %}{{ s.total_sets }} sets{% else %}no data{% endif %}
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-navy btn-sm">Apply</button>
+        <a href="#" class="btn btn-green btn-sm" onclick="downloadCsv(); return false;">Download CSV</a>
+    </form>
+</div>
+
+{# ── Print-only header ── #}
+<div class="print-header">
+    <div style="font-size:22px; font-weight:bold; color:#1F4E79;">CLSD Partner Report</div>
+    <div style="font-size:14px; color:#666;">{{ shipments|length }} month(s)</div>
+    <div style="font-size:11px; color:#999; margin-top:4px;">Generated {{ today }} &bull; Nebraska Children and Families Foundation &mdash; Unite for Literacy</div>
+</div>
+
+{# ══════════════════════════════════════════
+   Monthly Shipments
+   ══════════════════════════════════════════ #}
+<div class="card">
+    <h2 style="color:#1F4E79; border-color:#1F4E79;">Monthly Shipments</h2>
+    <table class="rpt-table">
+        <thead>
+            <tr>
+                <th class="left">Month</th>
+                <th>Sets</th>
+                <th>Books</th>
+                <th>$/Set</th>
+                <th>Set Cost</th>
+                <th>Shipping</th>
+                <th class="left">TA Hours</th>
+                <th>Extra Orders</th>
+                <th>Invoice #</th>
+                <th>Date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in shipments %}
+            {% set pps   = s.price_per_set or 84.0 %}
+            {% set extra = (s.extra_orders_yr1 or 0) + (s.extra_orders_yr2 or 0) %}
+            {% set is_pending = s.has_data and not s.invoiced %}
+            <tr class="{{ 'pending' if is_pending else ('invoiced' if s.has_data else 'empty') }}">
+                <td>{{ s.month }}</td>
+                <td>{{ s.total_sets if s.has_data else '—' }}</td>
+                <td>{{ s.total_books if s.has_data else '—' }}</td>
+                <td>{{ ('$%.2f'|format(pps)) if s.has_data else '—' }}</td>
+                <td>{{ ((s.total_sets or 0) * pps)|dc if s.has_data else '—' }}</td>
+                <td>{{ s.total_shipping|dc if s.has_data else '—' }}</td>
+                <td style="text-align:left;">
+                    {% set yr2h = s.ta_hrs_yr2 or 0 %}
+                    {% set yr1h = s.ta_hrs_yr1_committed or 0 %}
+                    {% if yr2h == 0 and yr1h == 0 %}—
+                    {% else %}
+                        {% if yr2h > 0 %}<span style="color:#375623;">{{ yr2h|int }} (Yr2{% if not s.invoiced %} pending{% endif %})</span>{% endif %}
+                        {% if yr2h > 0 and yr1h > 0 %}<br>{% endif %}
+                        {% if yr1h > 0 %}<span style="color:#1F4E79;">{{ yr1h|int }} (Yr1 committed)</span>{% endif %}
+                    {% endif %}
+                </td>
+                <td>{{ extra|dc }}</td>
+                <td>{{ s.invoice_number or '—' }}</td>
+                <td>{{ s.invoice_date or '—' }}</td>
+                <td>
+                    {% if is_pending %}
+                        <span class="rpt-badge rpt-badge-yellow">Pending</span>
+                    {% elif s.has_data and s.invoiced %}
+                        <span class="rpt-badge rpt-badge-green">Invoiced</span>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            <tr class="totals-row">
+                <td>TOTALS</td>
+                <td>{{ totals.sets }}</td>
+                <td>{{ totals.books }}</td>
+                <td>—</td>
+                <td>{{ totals.set_cost|currency }}</td>
+                <td>{{ totals.shipping|currency }}</td>
+                <td style="text-align:left;">{{ (totals.ta_hrs_yr2 + totals.ta_hrs_yr1)|int }} hrs</td>
+                <td>{{ totals.extra|dc }}</td>
+                <td colspan="3"></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+{# ══════════════════════════════════════════
+   Year 1 / Year 2 Split Detail
+   ══════════════════════════════════════════ #}
+<div class="card">
+    <h2 style="color:#375623; border-color:#375623;">Year 1 / Year 2 Split Detail</h2>
+    <table class="rpt-table">
+        <thead>
+            <tr>
+                <th class="left" style="background:#4a4a4a;">Month</th>
+                <th class="yr1-head">Sets Yr1</th>
+                <th class="yr1-head">Cost Yr1</th>
+                <th class="yr1-head">Ship Yr1</th>
+                <th class="yr1-head">Total Yr1</th>
+                <th class="split-head">Sets Yr2</th>
+                <th class="split-head">Cost Yr2</th>
+                <th class="split-head">Ship Yr2</th>
+                <th class="split-head">TA Cost Yr2</th>
+                <th class="split-head">Total Yr2</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in shipments %}
+            <tr class="{{ 'pending' if s.has_data and not s.invoiced else ('invoiced' if s.has_data else 'empty') }}">
+                <td>{{ s.month }}</td>
+                <td>{{ s.sets_yr1 if s.has_data else '—' }}</td>
+                <td>{{ s.cost_yr1|dc if s.has_data else '—' }}</td>
+                <td>{{ s.shipping_yr1|dc if s.has_data else '—' }}</td>
+                <td>{{ s.total_yr1|dc if s.has_data else '—' }}</td>
+                <td>{{ s.sets_yr2 if s.has_data else '—' }}</td>
+                <td>{{ s.cost_yr2|dc if s.has_data else '—' }}</td>
+                <td>{{ s.shipping_yr2|dc if s.has_data else '—' }}</td>
+                <td>{{ s.ta_cost_yr2|dc if s.ta_hrs_yr2 else '—' }}</td>
+                <td>{{ s.total_yr2|dc if s.has_data else '—' }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="totals-row">
+                <td>TOTALS</td>
+                <td>{{ totals.sets_yr1 }}</td>
+                <td>{{ totals.cost_yr1|currency }}</td>
+                <td>{{ totals.ship_yr1|currency }}</td>
+                <td>{{ totals.total_yr1|currency }}</td>
+                <td>{{ totals.sets_yr2 }}</td>
+                <td>{{ totals.cost_yr2|currency }}</td>
+                <td>{{ totals.ship_yr2|currency }}</td>
+                <td>{{ totals.ta_cost_yr2|currency }}</td>
+                <td>{{ totals.total_yr2|currency }}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+{# ══════════════════════════════════════════
+   Budget Overview
+   ══════════════════════════════════════════ #}
+<div class="budget-grid">
+    <div class="card">
+        <h2 style="color:#1F4E79; border-color:#1F4E79;">Year 1 Budget</h2>
+        <table class="rpt-table">
+            <thead>
+                <tr>
+                    <th class="left">Category</th>
+                    <th>Budget</th>
+                    <th>Used</th>
+                    <th>Invoiced</th>
+                    <th>Remaining</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in yr1 %}
+                {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+                {% set used     = computed.yr1[cat_key].used %}
+                {% set invoiced = computed.yr1[cat_key].invoiced %}
+                {% set rem      = item.budget - used %}
+                <tr>
+                    <td>{{ item.category }}</td>
+                    <td>{{ item.budget|currency }}</td>
+                    <td>{{ used|currency }}</td>
+                    <td>{{ invoiced|currency }}</td>
+                    <td style="color:{{ '#c0392b' if rem < 0 else '#27813a' }}; font-weight:bold;">{{ rem|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h2 style="color:#375623; border-color:#375623;">Year 2 Budget</h2>
+        <table class="rpt-table">
+            <thead>
+                <tr>
+                    <th class="left" style="background:#375623;">Category</th>
+                    <th style="background:#375623;">Budget</th>
+                    <th style="background:#375623;">Used</th>
+                    <th style="background:#375623;">Invoiced</th>
+                    <th style="background:#375623;">Remaining</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in yr2 %}
+                {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+                {% set used     = computed.yr2[cat_key].used %}
+                {% set invoiced = computed.yr2[cat_key].invoiced %}
+                {% set rem      = item.budget - used %}
+                <tr>
+                    <td>{{ item.category }}</td>
+                    <td>{{ item.budget|currency }}</td>
+                    <td>{{ used|currency }}</td>
+                    <td>{{ invoiced|currency }}</td>
+                    <td style="color:{{ '#c0392b' if rem < 0 else '#27813a' }}; font-weight:bold;">{{ rem|currency }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{# ══════════════════════════════════════════
+   TA Summary
+   ══════════════════════════════════════════ #}
+<div class="card" style="border-top: 4px solid #6b4f7a;">
+    <h2 style="color:#6b4f7a; border-color:#6b4f7a;">Technical Assistance Summary</h2>
+
+    <div style="margin-bottom:14px; font-size:14px; color:#555;">
+        <strong style="color:#6b4f7a; font-size:18px;">{{ ta_summary.total_hours|int }}</strong>
+        total TA hours &nbsp;&mdash;&nbsp;
+        <span style="color:#1F4E79;">{{ ta_summary.yr1_committed_hrs|int }} hrs Yr1</span>
+        &nbsp;+&nbsp;
+        <span style="color:#375623;">{{ (ta_summary.yr2_invoiced_hrs + ta_summary.yr2_pending_hrs)|int }} hrs Yr2</span>
+    </div>
+
+    <table class="rpt-table">
+        <thead>
+            <tr>
+                <th class="left" style="background:#4a4a4a;">Line Item</th>
+                <th style="background:#4a4a4a;">Hours</th>
+                <th style="background:#4a4a4a;">Amount</th>
+                <th style="background:#4a4a4a;">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Billed to Year 2</td>
+                <td>{{ ta_summary.yr2_invoiced_hrs|int }} hrs</td>
+                <td>{{ ta_summary.yr2_invoiced_cost|currency }}</td>
+                <td><span class="rpt-badge rpt-badge-green">Invoiced</span></td>
+            </tr>
+            <tr>
+                <td>Billed to Year 2</td>
+                <td>{{ ta_summary.yr2_pending_hrs|int }} hrs</td>
+                <td>{{ ta_summary.yr2_pending_cost|currency }}</td>
+                <td><span class="rpt-badge rpt-badge-yellow">Pending</span></td>
+            </tr>
+            <tr>
+                <td>Committed to Year 1</td>
+                <td>{{ ta_summary.yr1_committed_hrs|int }} hrs</td>
+                <td>{{ ta_summary.yr1_committed_cost|currency }}</td>
+                <td style="font-size:12px; color:#1F4E79; font-weight:600;">Not yet invoiced</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p style="font-size:11px; color:#aaa; margin-top:14px; text-align:right;">
+        &#9432; TA rate: ${{ ta_rate }}/hr &bull; Year 1 hours will be invoiced separately &bull; Year 2 hours included in monthly invoices
+    </p>
+</div>
+
+<script>
+function rptToggle(state) {
+    document.querySelectorAll('#rptForm input[name="month_ids"]').forEach(function(cb) { cb.checked = state; });
+}
+function rptToggleData() {
+    document.querySelectorAll('#rptForm input[name="month_ids"]').forEach(function(cb) {
+        cb.checked = (cb.dataset.hasData === 'true');
+    });
+}
+function downloadCsv() {
+    var checked = document.querySelectorAll('#rptForm input[name="month_ids"]:checked');
+    if (checked.length === 0) { alert('Please select at least one month.'); return; }
+    var params = Array.from(checked).map(function(cb) { return 'month_ids=' + cb.value; }).join('&');
+    window.location.href = '/report/csv?' + params;
+}
+</script>
+{% endblock %}

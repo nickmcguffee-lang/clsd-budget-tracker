@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.summary-card {
+    background: white;
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+}
+.summary-card .label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px; }
+.summary-card .value { font-size: 20px; font-weight: bold; color: #1F4E79; }
+.summary-card .sub   { font-size: 11px; color: #bbb; margin-top: 2px; }
+
+.pending-card {
+    border: 2px solid #f39c12;
+    background: #fffbf0;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+.pending-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #b7621a;
+    margin-bottom: 8px;
+}
+.pending-months { font-size: 13px; color: #555; margin-bottom: 14px; }
+.pending-months strong { color: #333; }
+.pending-stats { display: flex; gap: 24px; margin-bottom: 16px; flex-wrap: wrap; }
+.pending-stat .stat-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.4px; }
+.pending-stat .stat-value { font-size: 18px; font-weight: bold; color: #C96A10; }
+
+.yr1 th { background: #1F4E79; }
+.yr2 th { background: #375623; }
+th.col-neutral { background: #4a5568 !important; }
+
+td.used     { color: #1F4E79; font-weight: 600; }
+td.invoiced { color: #555; }
+td.remaining { color: #27813a; font-weight: bold; }
+td.over-budget { color: #c0392b; font-weight: bold; }
+
+.col-note {
+    font-size: 11px;
+    color: #aaa;
+    margin-top: 10px;
+    text-align: right;
+}
+
+.split-banner {
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+.split-banner.active {
+    background: #eafaf1;
+    border: 2px solid #27813a;
+    color: #1a6630;
+}
+.split-banner.exhausted {
+    background: #fdf0f0;
+    border: 2px solid #c0392b;
+    color: #922b21;
+}
+.split-icon { font-size: 20px; }
+.split-detail { font-size: 12px; font-weight: normal; color: inherit; opacity: 0.75; margin-top: 2px; }
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+    <h1 style="margin-bottom:0;">CLSD Budget Tracker</h1>
+    <a href="/report" class="btn btn-navy">Generate Partner Report</a>
+</div>
+<p class="subtitle">Nebraska Children and Families Foundation — Unite for Literacy</p>
+
+{# ── Pending Invoice Alert ── #}
+{% if pending.count > 0 %}
+<div class="pending-card">
+    <div class="pending-title">&#9888; Pending Invoice</div>
+    <p class="pending-months">
+        {{ pending.count }} month{{ 's' if pending.count != 1 else '' }} ready to invoice:
+        <strong>{{ pending.months | join(', ') }}</strong>
+    </p>
+    <div class="pending-stats">
+        <div class="pending-stat">
+            <div class="stat-label">Sets — Year 2</div>
+            <div class="stat-value">{{ pending.total_sets_yr2 | int }}</div>
+        </div>
+        <div class="pending-stat">
+            <div class="stat-label">TA Hours — Year 2</div>
+            <div class="stat-value">{{ pending.total_ta_hrs_yr2 | int }}</div>
+        </div>
+        <div class="pending-stat">
+            <div class="stat-label">Total Owed</div>
+            <div class="stat-value">{{ pending.total_amount | currency }}</div>
+        </div>
+    </div>
+    <a href="/invoice" class="btn btn-orange">Generate Invoice &rarr;</a>
+</div>
+{% endif %}
+
+{# ── Auto-Split Indicator ── #}
+{% if split_active %}
+<div class="split-banner active">
+    <span class="split-icon">&#9874;</span>
+    <div>
+        50/50 Split Active — costs split evenly between Year 1 and Year 2
+        <div class="split-detail">Year 2 Book Distribution budget has {{ yr2_remaining_bd | currency }} remaining</div>
+    </div>
+</div>
+{% else %}
+<div class="split-banner exhausted">
+    <span class="split-icon">&#9888;</span>
+    <div>
+        Year 2 Budget Exhausted — all costs billing 100% to Year 1
+        <div class="split-detail">Year 2 Book Distribution budget is fully committed</div>
+    </div>
+</div>
+{% endif %}
+
+{# ── Summary Cards ── #}
+<div class="summary-cards">
+    <div class="summary-card">
+        <div class="label">Total Budget</div>
+        <div class="value">{{ total_budget | currency }}</div>
+        <div class="sub">Both years combined</div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Total Used</div>
+        <div class="value">{{ total_used | currency }}</div>
+        <div class="sub">All shipments committed</div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Total Invoiced</div>
+        <div class="value" style="color: #375623;">{{ total_invoiced | currency }}</div>
+        <div class="sub">Sent to NCFF</div>
+    </div>
+    <div class="summary-card">
+        <div class="label">Total Remaining</div>
+        <div class="value" style="color: #27813a;">{{ (total_budget - total_used) | currency }}</div>
+        <div class="sub">Budget minus used</div>
+    </div>
+</div>
+
+{# ── Year 1 Card ── #}
+{% set yr1_computed = computed.yr1 %}
+<div class="card yr1">
+    <h2>Year 1 Budget</h2>
+    <table>
+        <tr>
+            <th>Category</th>
+            <th>Budget</th>
+            <th class="col-neutral">Used (Committed)</th>
+            <th class="col-neutral">Invoiced to NCFF</th>
+            <th>Remaining</th>
+        </tr>
+        {% for item in yr1 %}
+        {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+        {% set used     = yr1_computed[cat_key].used %}
+        {% set invoiced = yr1_computed[cat_key].invoiced %}
+        {% set rem      = item.budget - used %}
+        <tr>
+            <td>{{ item.category }}</td>
+            <td>{{ item.budget | currency }}</td>
+            <td class="used">{{ used | currency }}</td>
+            <td class="invoiced">{{ invoiced | currency }}</td>
+            <td class="{{ 'over-budget' if rem < 0 else 'remaining' }}">{{ rem | currency }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <div class="progress-section">
+        {% set bd_used = yr1_computed.book.used %}
+        {% set ta_used = yr1_computed.ta.used %}
+        {% for item in yr1 %}
+        {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+        {% set used = yr1_computed[cat_key].used %}
+        {% set pct_raw = (used / item.budget * 100) | round | int %}
+        {% set pct = pct_raw if pct_raw <= 100 else 100 %}
+        <div class="progress-row">
+            <div class="progress-label">
+                <span>{{ item.category }} used</span>
+                <span>{{ pct }}% &nbsp;({{ used | currency }} of {{ item.budget | currency }})</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill {{ 'fill-warning' if pct > 90 else 'fill-blue' }}" style="width: {{ pct }}%"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="col-note">&#9432; Used = all recorded shipments &bull; Invoiced = sent to NCFF &bull; Edit shipment records to update amounts</p>
+</div>
+
+{# ── Year 2 Card ── #}
+{% set yr2_computed = computed.yr2 %}
+<div class="card yr2">
+    <h2>Year 2 Budget</h2>
+    <table>
+        <tr>
+            <th>Category</th>
+            <th>Budget</th>
+            <th class="col-neutral">Used (Committed)</th>
+            <th class="col-neutral">Invoiced to NCFF</th>
+            <th>Remaining</th>
+        </tr>
+        {% for item in yr2 %}
+        {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+        {% set used     = yr2_computed[cat_key].used %}
+        {% set invoiced = yr2_computed[cat_key].invoiced %}
+        {% set rem      = item.budget - used %}
+        <tr>
+            <td>{{ item.category }}</td>
+            <td>{{ item.budget | currency }}</td>
+            <td class="used">{{ used | currency }}</td>
+            <td class="invoiced">{{ invoiced | currency }}</td>
+            <td class="{{ 'over-budget' if rem < 0 else 'remaining' }}">{{ rem | currency }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <div class="progress-section">
+        {% for item in yr2 %}
+        {% set cat_key = 'book' if item.category == 'Book Distribution' else 'ta' %}
+        {% set used = yr2_computed[cat_key].used %}
+        {% set pct_raw = (used / item.budget * 100) | round | int %}
+        {% set pct = pct_raw if pct_raw <= 100 else 100 %}
+        <div class="progress-row">
+            <div class="progress-label">
+                <span>{{ item.category }} used</span>
+                <span>{{ pct }}% &nbsp;({{ used | currency }} of {{ item.budget | currency }})</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill {{ 'fill-warning' if pct > 90 else 'fill-green' }}" style="width: {{ pct }}%"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="col-note">&#9432; Used = all recorded shipments &bull; Invoiced = sent to NCFF &bull; Edit shipment records to update amounts</p>
+</div>
+
+{# ── TA Summary Card ── #}
+<div class="card" style="border-top: 4px solid #6b4f7a;">
+    <h2 style="color:#6b4f7a; border-color:#6b4f7a;">Technical Assistance Summary</h2>
+
+    <div style="margin-bottom:16px; font-size:14px; color:#555;">
+        <strong style="color:#6b4f7a; font-size:20px;">{{ ta_summary.total_hours | int }}</strong>
+        total TA hours worked &nbsp;&mdash;&nbsp;
+        <span style="color:#1F4E79;">{{ ta_summary.yr1_committed_hrs | int }} hrs Year 1</span>
+        &nbsp;+&nbsp;
+        <span style="color:#375623;">{{ (ta_summary.yr2_invoiced_hrs + ta_summary.yr2_pending_hrs) | int }} hrs Year 2</span>
+    </div>
+
+    <table>
+        <tr>
+            <th style="background:#4a4a4a; text-align:left;">Line Item</th>
+            <th style="background:#4a4a4a; text-align:right;">Hours</th>
+            <th style="background:#4a4a4a; text-align:right;">Amount</th>
+            <th style="background:#4a4a4a; text-align:right;">Status</th>
+        </tr>
+        <tr>
+            <td>Billed to Year 2</td>
+            <td style="text-align:right;">{{ ta_summary.yr2_invoiced_hrs | int }} hrs</td>
+            <td style="text-align:right;" class="invoiced">{{ ta_summary.yr2_invoiced_cost | currency }}</td>
+            <td style="text-align:right;">
+                <span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;background:#d4edda;color:#155724;">Invoiced</span>
+            </td>
+        </tr>
+        <tr>
+            <td>Billed to Year 2</td>
+            <td style="text-align:right;">{{ ta_summary.yr2_pending_hrs | int }} hrs</td>
+            <td style="text-align:right;" class="used">{{ ta_summary.yr2_pending_cost | currency }}</td>
+            <td style="text-align:right;">
+                <span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;background:#fff3cd;color:#856404;">Pending</span>
+            </td>
+        </tr>
+        <tr>
+            <td>Committed to Year 1</td>
+            <td style="text-align:right;">{{ ta_summary.yr1_committed_hrs | int }} hrs</td>
+            <td style="text-align:right;" class="used">{{ ta_summary.yr1_committed_cost | currency }}</td>
+            <td style="text-align:right; font-size:12px; color:#1F4E79; font-weight:600;">Not yet invoiced</td>
+        </tr>
+    </table>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px; padding-top:16px; border-top:1px solid #eee;">
+        <div>
+            <div style="font-size:11px; color:#999; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px;">Year 1 TA Budget Remaining</div>
+            <div style="font-size:20px; font-weight:bold; color:#1F4E79;">{{ ta_summary.yr1_remaining | currency }}</div>
+            <div style="font-size:11px; color:#bbb; margin-top:2px;">{{ ta_summary.yr1_budget | currency }} budget &minus; {{ ta_summary.yr1_committed_cost | currency }} committed</div>
+        </div>
+        <div>
+            <div style="font-size:11px; color:#999; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px;">Year 2 TA Budget Remaining</div>
+            <div style="font-size:20px; font-weight:bold; color:#375623;">{{ ta_summary.yr2_remaining | currency }}</div>
+            <div style="font-size:11px; color:#bbb; margin-top:2px;">{{ ta_summary.yr2_budget | currency }} budget &minus; {{ (ta_summary.yr2_invoiced_cost + ta_summary.yr2_pending_cost) | currency }} used</div>
+        </div>
+    </div>
+
+    <p class="col-note">&#9432; TA rate: ${{ ta_rate }}/hr &bull; Year 1 hours will be invoiced separately &bull; Year 2 hours included in monthly invoices</p>
+</div>
+{% endblock %}

@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+/* ── Table wrapper ── */
+.table-wrap { overflow-x: auto; }
+
+.ship-table { white-space: nowrap; border-collapse: collapse; }
+.ship-table th { font-size: 11px; padding: 6px 8px; text-align: right; }
+.ship-table td { text-align: right; font-size: 12px; padding: 7px 8px; border-bottom: 1px solid #f0f0f0; }
+tr:last-child td { border-bottom: none; }
+
+/* Column color groups */
+.ship-table th.yr1-h { background: #1F4E79; }
+.ship-table th.yr2-h { background: #375623; }
+.ship-table th.shr-h { background: #4a4a4a; }
+.ship-table th.act-h { background: #2c2c2c; }
+
+/* Row colors */
+tr.pending-row  td { background: #FFF3CD; }
+tr.invoiced-row td { background: #fff; }
+tr.empty-row    td { color: #bbb; background: #fafafa; }
+
+/* ── Sticky first two columns ── */
+.ship-table th:nth-child(1),
+.ship-table td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    min-width: 54px;
+    text-align: center;
+}
+.ship-table th:nth-child(2),
+.ship-table td:nth-child(2) {
+    position: sticky;
+    left: 54px;
+    z-index: 2;
+    min-width: 82px;
+    text-align: left;
+    font-weight: 600;
+    box-shadow: 2px 0 5px rgba(0,0,0,0.07);
+}
+/* Explicit backgrounds for sticky cells so scrolled content doesn't bleed through */
+.ship-table thead th:nth-child(1) { background: #2c2c2c; }
+.ship-table thead th:nth-child(2) { background: #4a4a4a; }
+tr.pending-row  td:nth-child(1), tr.pending-row  td:nth-child(2) { background: #FFF3CD; }
+tr.invoiced-row td:nth-child(1), tr.invoiced-row td:nth-child(2) { background: #fff; }
+tr.empty-row    td:nth-child(1), tr.empty-row    td:nth-child(2) { background: #fafafa; }
+
+/* ── Split column toggle ── */
+.ship-table.hide-split .split-col { display: none; }
+
+/* ── Badges ── */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+.badge-green  { background: #d4edda; color: #155724; }
+.badge-yellow { background: #fff3cd; color: #856404; }
+
+/* ── Legend ── */
+.legend { display: flex; gap: 20px; margin-bottom: 14px; font-size: 12px; color: #666; align-items: center; flex-wrap: wrap; }
+.legend-dot { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+/* ── Table toolbar ── */
+.table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 12px;
+}
+
+/* ── Extra Orders card ── */
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.card-header h2 { margin: 0; border: none; padding: 0; }
+
+/* ── Modal ── */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+    background: white;
+    border-radius: 12px;
+    padding: 28px 32px;
+    width: 600px;
+    max-width: 95vw;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+.modal-title {
+    font-size: 17px;
+    font-weight: bold;
+    color: #1F4E79;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #1F4E79;
+}
+.modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.modal-field label {
+    display: block;
+    font-size: 11px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+.modal-field input[type="number"],
+.modal-field input[type="text"],
+.modal-field input[type="date"],
+.modal-field select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: Arial, sans-serif;
+    background: white;
+}
+.modal-field.full { grid-column: 1 / -1; }
+.modal-checkbox { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-top: 4px; }
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding-top: 16px;
+    border-top: 1px solid #eee;
+}
+.field-hint { font-size: 11px; color: #aaa; margin-top: 3px; }
+{% endblock %}
+
+{% block content %}
+<h1>Monthly Shipments</h1>
+<p class="subtitle">Oct 2025 – Sep 2026 &mdash; Fulfillment tracking with 50/50 Year 1 / Year 2 split</p>
+
+<div class="card">
+    <div class="legend">
+        <span><span class="legend-dot" style="background:#FFF3CD;border:1px solid #f0c040;"></span> Pending invoice</span>
+        <span><span class="legend-dot" style="background:#fff;border:1px solid #ddd;"></span> Invoiced</span>
+        <span><span class="legend-dot" style="background:#fafafa;border:1px solid #eee;"></span> No data yet</span>
+    </div>
+
+    <div class="table-toolbar">
+        <span style="font-size:12px;color:#888;">Scroll right to see all columns &rarr;</span>
+        <button class="btn btn-sm btn-gray" id="splitToggle" onclick="toggleSplit()">Show Split Detail</button>
+    </div>
+
+    <div class="table-wrap">
+        <table class="ship-table hide-split" id="shipTable">
+            <thead>
+                <tr>
+                    {# Sticky cols #}
+                    <th class="act-h"></th>
+                    <th class="shr-h">Month</th>
+                    {# Fulfillment totals #}
+                    <th class="shr-h">Total Sets</th>
+                    <th class="shr-h">Books</th>
+                    <th class="shr-h">$/Set</th>
+                    <th class="shr-h">Set Cost</th>
+                    <th class="shr-h">Shipping</th>
+                    <th class="shr-h">TA Hrs</th>
+                    <th class="shr-h">Extra Orders</th>
+                    <th class="shr-h">Invoice #</th>
+                    <th class="shr-h">Date</th>
+                    <th class="shr-h">Status</th>
+                    {# Split detail — hidden by default #}
+                    <th class="yr1-h split-col">Sets Yr1</th>
+                    <th class="yr1-h split-col">Cost Yr1</th>
+                    <th class="yr1-h split-col">Ship Yr1</th>
+                    <th class="yr1-h split-col">Total Yr1</th>
+                    <th class="yr2-h split-col">Sets Yr2</th>
+                    <th class="yr2-h split-col">Cost Yr2</th>
+                    <th class="yr2-h split-col">Ship Yr2</th>
+                    <th class="yr2-h split-col">TA Cost</th>
+                    <th class="yr2-h split-col">Total Yr2</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in shipments %}
+                {% set pps   = s.price_per_set or 84.0 %}
+                {% set extra = (s.extra_orders_yr1 or 0) + (s.extra_orders_yr2 or 0) %}
+                {% set is_pending = s.has_data and not s.invoiced %}
+
+                <tr class="{{ 'pending-row' if is_pending else ('invoiced-row' if s.has_data else 'empty-row') }}">
+                    {# Edit button — sticky left #}
+                    <td>
+                        <button class="btn btn-sm btn-gray"
+                            data-id="{{ s.id }}"
+                            data-month="{{ s.month }}"
+                            data-sets="{{ s.total_sets or 0 }}"
+                            data-books="{{ s.total_books or 0 }}"
+                            data-shipping="{{ s.total_shipping or 0 }}"
+                            data-ta-yr2="{{ s.ta_hrs_yr2 or 0 }}"
+                            data-ta-yr1c="{{ s.ta_hrs_yr1_committed or 0 }}"
+                            data-pps="{{ s.price_per_set or 84 }}"
+                            data-invnum="{{ s.invoice_number or '' }}"
+                            data-invdate="{{ s.invoice_date or '' }}"
+                            data-invoiced="{{ 'true' if s.invoiced else 'false' }}"
+                            onclick="openEdit(this)">Edit</button>
+                    </td>
+                    {# Month — sticky second #}
+                    <td>{{ s.month }}</td>
+                    {# Fulfillment totals #}
+                    <td>{{ s.total_sets if s.has_data else '—' }}</td>
+                    <td>{{ s.total_books if s.has_data else '—' }}</td>
+                    <td>{{ ('$%.2f'|format(pps)) if s.has_data else '—' }}</td>
+                    <td>{{ ((s.total_sets or 0) * pps)|dc if s.has_data else '—' }}</td>
+                    <td>{{ s.total_shipping|dc if s.has_data else '—' }}</td>
+                    <td>
+                        {% set yr2h = s.ta_hrs_yr2 or 0 %}
+                        {% set yr1h = s.ta_hrs_yr1_committed or 0 %}
+                        {% if yr2h == 0 and yr1h == 0 %}
+                            —
+                        {% else %}
+                            {% if yr2h > 0 %}
+                                <span style="color:#375623;">{{ yr2h|int }} (Yr2{% if not s.invoiced %} pending{% endif %})</span>
+                            {% endif %}
+                            {% if yr2h > 0 and yr1h > 0 %}<br>{% endif %}
+                            {% if yr1h > 0 %}
+                                <span style="color:#1F4E79;">{{ yr1h|int }} (Yr1 committed)</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td>{{ extra|dc }}</td>
+                    <td>{{ s.invoice_number or '—' }}</td>
+                    <td>{{ s.invoice_date or '—' }}</td>
+                    <td>
+                        {% if is_pending %}
+                            <span class="badge badge-yellow">Pending</span>
+                        {% elif s.has_data and s.invoiced %}
+                            <span class="badge badge-green">Invoiced</span>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    {# Split detail — collapsible #}
+                    <td class="split-col">{{ s.sets_yr1 if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.cost_yr1|dc if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.shipping_yr1|dc if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.total_yr1|dc if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.sets_yr2 if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.cost_yr2|dc if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.shipping_yr2|dc if s.has_data else '—' }}</td>
+                    <td class="split-col">{{ s.ta_cost_yr2|dc if s.ta_hrs_yr2 else '—' }}</td>
+                    <td class="split-col">{{ s.total_yr2|dc if s.has_data else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{# ── Extra Orders Section ── #}
+<div class="card">
+    <div class="card-header">
+        <h2 style="color:#6b4f7a;border-bottom:2px solid #6b4f7a;padding-bottom:10px;">Extra Orders</h2>
+        <button class="btn btn-navy" onclick="openAddExtra()">+ Add Extra Order</button>
+    </div>
+    {% if extra_orders %}
+    <table>
+        <thead>
+            <tr>
+                <th style="background:#4a4a4a;text-align:left;">Month</th>
+                <th style="background:#4a4a4a;text-align:left;">City</th>
+                <th style="background:#6b4f7a;text-align:left;">Description</th>
+                <th style="background:#6b4f7a;">Qty</th>
+                <th style="background:#6b4f7a;">Unit Price</th>
+                <th style="background:#6b4f7a;">Shipping</th>
+                <th style="background:#6b4f7a;">Total</th>
+                <th style="background:#375623;">Year</th>
+                <th style="background:#4a4a4a;">Invoice #</th>
+                <th style="background:#333;"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for eo in extra_orders %}
+            <tr>
+                <td style="font-weight:600;">{{ eo.shipment.month }}</td>
+                <td>{{ eo.city or '—' }}</td>
+                <td>{{ eo.description }}</td>
+                <td style="text-align:right;">{{ eo.quantity }}</td>
+                <td style="text-align:right;">{{ eo.unit_price|currency }}</td>
+                <td style="text-align:right;">{{ eo.shipping|dc }}</td>
+                <td style="text-align:right;">{{ eo.total|currency }}</td>
+                <td style="text-align:center;">{{ eo.year }}</td>
+                <td style="text-align:right;">{{ eo.invoice_number or '—' }}</td>
+                <td style="text-align:right;">
+                    <button class="btn btn-sm btn-gray"
+                        data-eoid="{{ eo.id }}"
+                        data-sid="{{ eo.shipment_id }}"
+                        data-month="{{ eo.shipment.month }}"
+                        data-city="{{ eo.city or '' }}"
+                        data-desc="{{ eo.description }}"
+                        data-qty="{{ eo.quantity }}"
+                        data-price="{{ eo.unit_price }}"
+                        data-shipping="{{ eo.shipping or 0 }}"
+                        data-total="{{ eo.total }}"
+                        data-year="{{ eo.year }}"
+                        data-invnum="{{ eo.invoice_number or '' }}"
+                        onclick="openEditExtra(this)">Edit</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color:#aaa;font-size:13px;text-align:center;padding:16px 0;">
+        No extra orders recorded yet. Use "+ Add Extra Order" above to add welcome packets, book stands, etc.
+    </p>
+    {% endif %}
+</div>
+
+{# ══════════════════════════════════════════
+   Edit Shipment Modal
+   ══════════════════════════════════════════ #}
+<div class="modal-overlay" id="editModal">
+    <div class="modal-box">
+        <div class="modal-title" id="modalTitle">Edit Shipment</div>
+        <form method="POST" id="editForm">
+            <div class="modal-grid">
+                <div class="modal-field">
+                    <label>Total Sets</label>
+                    <input type="number" name="total_sets" id="f_sets"
+                           step="1" min="0" oninput="autoBooks()">
+                </div>
+                <div class="modal-field">
+                    <label>Total Books</label>
+                    <input type="number" name="total_books" id="f_books"
+                           step="1" min="0">
+                    <div class="field-hint">Auto-fills as sets &times; 32 — override if needed</div>
+                </div>
+                <div class="modal-field">
+                    <label>Shipping Cost ($)</label>
+                    <input type="number" name="total_shipping" id="f_shipping"
+                           step="0.01" min="0">
+                </div>
+                <div class="modal-field">
+                    <label>TA Hours — Year 2</label>
+                    <input type="number" name="ta_hrs_yr2" id="f_ta_yr2"
+                           step="0.5" min="0">
+                    <div class="field-hint">Hours billed to Year 2 on this invoice</div>
+                </div>
+                <div class="modal-field">
+                    <label>TA Hours — Year 1 Committed</label>
+                    <input type="number" name="ta_hrs_yr1_committed" id="f_ta_yr1c"
+                           step="0.5" min="0">
+                    <div class="field-hint">Hours worked &amp; committed to Year 1, not yet invoiced</div>
+                </div>
+                <div class="modal-field">
+                    <label>Price per Set ($)</label>
+                    <input type="number" name="price_per_set" id="f_pps"
+                           step="0.01" min="0">
+                </div>
+                <div class="modal-field">
+                    <label>Invoice Number</label>
+                    <input type="text" name="invoice_number" id="f_invnum"
+                           placeholder="e.g. 1029">
+                </div>
+                <div class="modal-field">
+                    <label>Invoice Date</label>
+                    <input type="date" name="invoice_date" id="f_invdate">
+                </div>
+                <div class="modal-field full">
+                    <label class="modal-checkbox">
+                        <input type="checkbox" name="invoiced" id="f_invoiced">
+                        Mark this month as invoiced
+                    </label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-gray" onclick="closeEdit()">Cancel</button>
+                <button type="submit" class="btn btn-navy">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{# ══════════════════════════════════════════
+   Edit Extra Order Modal
+   ══════════════════════════════════════════ #}
+<div class="modal-overlay" id="editExtraModal">
+    <div class="modal-box" style="width:500px;">
+        <div class="modal-title" id="editExtraTitle">Edit Extra Order</div>
+        <form method="POST" action="/extra-order/save" id="editExtraForm">
+            <input type="hidden" name="extra_order_id" id="eef_eoid">
+            <div class="modal-grid">
+                <div class="modal-field full">
+                    <label>Month</label>
+                    <select name="month" id="eef_month">
+                        {% for s in shipments %}
+                        <option value="{{ s.month }}">{{ s.month }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-field full">
+                    <label>City</label>
+                    <input type="text" name="city" id="eef_city" placeholder="Optional">
+                </div>
+                <div class="modal-field full">
+                    <label>Description</label>
+                    <input type="text" name="description" id="eef_desc" required>
+                </div>
+                <div class="modal-field">
+                    <label>Quantity</label>
+                    <input type="number" name="quantity" id="eef_qty"
+                           step="any" min="0" required oninput="calcEditTotal()">
+                </div>
+                <div class="modal-field">
+                    <label>Unit Price ($)</label>
+                    <input type="number" name="unit_price" id="eef_price"
+                           step="0.01" min="0" required oninput="calcEditTotal()">
+                </div>
+                <div class="modal-field">
+                    <label>Shipping ($)</label>
+                    <input type="number" name="shipping" id="eef_shipping"
+                           step="0.01" min="0" value="0" oninput="calcEditTotal()">
+                </div>
+                <div class="modal-field full">
+                    <label>Total Amount</label>
+                    <input type="text" id="eef_total_display" readonly
+                           style="background:#f4f6f9; font-weight:bold; color:#1F4E79;">
+                </div>
+                <div class="modal-field">
+                    <label class="modal-checkbox">
+                        <input type="checkbox" name="year_2" id="eef_year2"> Year 2?
+                    </label>
+                </div>
+                <div class="modal-field">
+                    <label>Invoice Number</label>
+                    <input type="text" name="invoice_number" id="eef_invnum" placeholder="Optional">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-gray" onclick="closeEditExtra()">Cancel</button>
+                <button type="button" class="btn" style="background:#c0392b;color:white;" id="eef_delete_btn"
+                        onclick="deleteExtra()">Delete</button>
+                <button type="submit" class="btn btn-navy">Save</button>
+            </div>
+        </form>
+        <form method="POST" id="deleteExtraForm" style="display:none;"></form>
+    </div>
+</div>
+
+{# ══════════════════════════════════════════
+   Add Extra Order Modal
+   ══════════════════════════════════════════ #}
+<div class="modal-overlay" id="addExtraModal">
+    <div class="modal-box" style="width:500px;">
+        <div class="modal-title">Add Extra Order</div>
+        <form method="POST" action="/extra-order/save" id="extraForm">
+            <div class="modal-grid">
+                <div class="modal-field full">
+                    <label>Month</label>
+                    <select name="shipment_id" id="f_extra_month">
+                        {% for s in shipments %}
+                        <option value="{{ s.id }}">{{ s.month }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-field full">
+                    <label>City</label>
+                    <input type="text" name="city" id="f_extra_city" placeholder="Optional">
+                </div>
+                <div class="modal-field full">
+                    <label>Description</label>
+                    <input type="text" name="description" id="f_extra_desc" required
+                           placeholder="e.g. Welcome Packets">
+                </div>
+                <div class="modal-field">
+                    <label>Quantity</label>
+                    <input type="number" name="quantity" id="f_extra_qty"
+                           step="any" min="0" required oninput="calcAddTotal()">
+                </div>
+                <div class="modal-field">
+                    <label>Unit Price ($)</label>
+                    <input type="number" name="unit_price" id="f_extra_price"
+                           step="0.01" min="0" required oninput="calcAddTotal()">
+                </div>
+                <div class="modal-field">
+                    <label>Shipping ($)</label>
+                    <input type="number" name="shipping" id="f_extra_shipping"
+                           step="0.01" min="0" value="0" oninput="calcAddTotal()">
+                </div>
+                <div class="modal-field full">
+                    <label>Total Amount</label>
+                    <input type="text" id="f_extra_total_display" readonly value="$0.00"
+                           style="background:#f4f6f9; font-weight:bold; color:#1F4E79;">
+                </div>
+                <div class="modal-field">
+                    <label class="modal-checkbox">
+                        <input type="checkbox" name="year_2" id="f_extra_year2" checked> Year 2?
+                    </label>
+                </div>
+                <div class="modal-field">
+                    <label>Invoice Number (optional)</label>
+                    <input type="text" name="invoice_number" id="f_extra_invnum">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-gray" onclick="closeAddExtra()">Cancel</button>
+                <button type="submit" class="btn btn-navy">Save Extra Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+/* ── Split toggle ── */
+var splitVisible = false;
+function toggleSplit() {
+    splitVisible = !splitVisible;
+    document.getElementById('shipTable').classList.toggle('hide-split', !splitVisible);
+    document.getElementById('splitToggle').textContent = splitVisible ? 'Hide Split Detail' : 'Show Split Detail';
+}
+
+/* ── Edit Shipment Modal ── */
+function openEdit(btn) {
+    var d = btn.dataset;
+    document.getElementById('modalTitle').textContent = 'Edit Shipment \u2014 ' + d.month;
+    document.getElementById('editForm').action = '/shipments/update/' + d.id;
+    document.getElementById('f_sets').value     = d.sets;
+    document.getElementById('f_books').value    = d.books;
+    document.getElementById('f_shipping').value = d.shipping;
+    document.getElementById('f_ta_yr2').value   = d.taYr2;
+    document.getElementById('f_ta_yr1c').value  = d.taYr1c;
+    document.getElementById('f_pps').value      = d.pps;
+    document.getElementById('f_invnum').value   = d.invnum;
+    document.getElementById('f_invdate').value  = d.invdate;
+    document.getElementById('f_invoiced').checked = (d.invoiced === 'true');
+    document.getElementById('editModal').classList.add('open');
+}
+function closeEdit() {
+    document.getElementById('editModal').classList.remove('open');
+}
+document.getElementById('editModal').addEventListener('click', function(e) {
+    if (e.target === this) closeEdit();
+});
+
+/* Auto-calculate books from sets */
+document.getElementById('f_sets').addEventListener('input', function() {
+    document.getElementById('f_books').value = Math.max(0, Math.round(parseFloat(this.value) || 0)) * 32;
+});
+function autoBooks() {} /* stub — listener handles it */
+
+/* ── Total auto-calc helpers ── */
+function fmtCurrency(n) {
+    return '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function calcAddTotal() {
+    var q = parseFloat(document.getElementById('f_extra_qty').value) || 0;
+    var p = parseFloat(document.getElementById('f_extra_price').value) || 0;
+    var s = parseFloat(document.getElementById('f_extra_shipping').value) || 0;
+    document.getElementById('f_extra_total_display').value = fmtCurrency((q * p) + s);
+}
+function calcEditTotal() {
+    var q = parseFloat(document.getElementById('eef_qty').value) || 0;
+    var p = parseFloat(document.getElementById('eef_price').value) || 0;
+    var s = parseFloat(document.getElementById('eef_shipping').value) || 0;
+    document.getElementById('eef_total_display').value = fmtCurrency((q * p) + s);
+}
+
+/* ── Edit Extra Order Modal ── */
+function openEditExtra(btn) {
+    var d = btn.dataset;
+    document.getElementById('editExtraTitle').textContent = 'Edit Extra Order \u2014 ' + d.month;
+    document.getElementById('eef_eoid').value   = d.eoid;
+    document.getElementById('eef_month').value  = d.month;
+    document.getElementById('eef_city').value   = d.city;
+    document.getElementById('eef_desc').value   = d.desc;
+    document.getElementById('eef_qty').value    = d.qty;
+    document.getElementById('eef_price').value  = d.price;
+    document.getElementById('eef_shipping').value = d.shipping;
+    document.getElementById('eef_total_display').value = fmtCurrency(parseFloat(d.total) || 0);
+    document.getElementById('eef_year2').checked = (d.year === '2');
+    document.getElementById('eef_invnum').value = d.invnum;
+    document.getElementById('deleteExtraForm').action = '/extra-order/delete/' + d.eoid;
+    document.getElementById('editExtraModal').classList.add('open');
+}
+function closeEditExtra() {
+    document.getElementById('editExtraModal').classList.remove('open');
+}
+function deleteExtra() {
+    if (confirm('Delete this extra order?')) {
+        document.getElementById('deleteExtraForm').submit();
+    }
+}
+document.getElementById('editExtraModal').addEventListener('click', function(e) {
+    if (e.target === this) closeEditExtra();
+});
+
+/* ── Add Extra Order Modal ── */
+function openAddExtra() {
+    document.getElementById('f_extra_city').value    = '';
+    document.getElementById('f_extra_desc').value    = '';
+    document.getElementById('f_extra_qty').value     = '';
+    document.getElementById('f_extra_price').value   = '';
+    document.getElementById('f_extra_shipping').value = '0';
+    document.getElementById('f_extra_total_display').value = '$0.00';
+    document.getElementById('f_extra_year2').checked = true;
+    document.getElementById('f_extra_invnum').value  = '';
+    document.getElementById('addExtraModal').classList.add('open');
+}
+function closeAddExtra() {
+    document.getElementById('addExtraModal').classList.remove('open');
+}
+document.getElementById('addExtraModal').addEventListener('click', function(e) {
+    if (e.target === this) closeAddExtra();
+});
+</script>
+{% endblock %}

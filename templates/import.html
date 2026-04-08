@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+/* ── File upload ── */
+.file-input-wrap {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.file-input-wrap input[type="file"] {
+    font-size: 13px;
+    font-family: Arial, sans-serif;
+}
+
+/* ── Month checklist ── */
+.month-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.month-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border: 1px solid #e8e8e8;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+.month-item:hover { background: #eef2f7; }
+.month-item input[type="checkbox"] { cursor: pointer; }
+.month-item .sets-count { color: #888; font-size: 11px; margin-left: auto; }
+
+/* ── Section labels ── */
+.field-label {
+    font-size: 12px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+.section-divider {
+    border: none;
+    border-top: 1px solid #eee;
+    margin: 24px 0;
+}
+
+/* ── Select helpers ── */
+.check-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+}
+.check-actions a {
+    color: #1F4E79;
+    cursor: pointer;
+    text-decoration: underline;
+}
+{% endblock %}
+
+{% block content %}
+<h1>Import & Export</h1>
+<p class="subtitle">Import fulfillment files and generate accountant spreadsheets</p>
+
+{# ══════════════════════════════════════════
+   Section 1: Import Budget Summary
+   ══════════════════════════════════════════ #}
+<div class="card">
+    <h2 style="color:#1F4E79; border-color:#1F4E79;">Import Budget Summary</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        Upload Sam's monthly fulfillment .xlsx file. Each sheet tab should be named by month
+        (e.g. "October 2025"). Sets will be grouped by city and saved to the database.
+    </p>
+    <form method="POST" action="/import/upload" enctype="multipart/form-data">
+        <div class="file-input-wrap">
+            <input type="file" name="file" accept=".xlsx" required>
+            <button type="submit" class="btn btn-navy">Import File</button>
+        </div>
+    </form>
+</div>
+
+{# ══════════════════════════════════════════
+   Section 2: Generate Accountant Spreadsheet
+   ══════════════════════════════════════════ #}
+<div class="card">
+    <h2 style="color:#375623; border-color:#375623;">Generate Accountant Spreadsheet</h2>
+    <form method="POST" action="/import/generate" id="genForm">
+
+        {# Month selection #}
+        <div class="field-label">Select months to include</div>
+        <div class="check-actions">
+            <a onclick="toggleAll(true)">Select all</a>
+            <a onclick="toggleAll(false)">Deselect all</a>
+            <a onclick="toggleWithData()">Months with data only</a>
+        </div>
+        <div class="month-grid">
+            {% for s in shipments %}
+            <label class="month-item">
+                <input type="checkbox" name="month_ids" value="{{ s.id }}"
+                       data-has-data="{{ 'true' if s.has_data else 'false' }}"
+                       {% if imported_ids is not none %}{{ 'checked' if s.id in imported_ids else '' }}{% else %}{{ 'checked' if s.has_data else '' }}{% endif %}>
+                {{ s.month }}
+                <span class="sets-count">
+                    {% if s.total_sets %}{{ s.total_sets }} sets{% else %}no data{% endif %}
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <hr class="section-divider">
+
+        <p style="font-size:12px; color:#aaa; margin-bottom:12px;">
+            Extra orders are pulled automatically from the Shipments page. Manage them there.
+        </p>
+
+        <button type="submit" class="btn btn-green" onclick="return validateGen()">Generate Spreadsheet</button>
+    </form>
+</div>
+
+{# ══════════════════════════════════════════
+   Section 3: Generate NCFF Shipment Report
+   ══════════════════════════════════════════ #}
+<div class="card">
+    <h2 style="color:#1F4E79; border-color:#1F4E79;">Generate NCFF Shipment Report</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        Generate a Year 2 shipment report for NCFF with one sheet per month.
+    </p>
+    <form method="POST" action="/import/ncff-report" id="ncffForm">
+
+        <div class="field-label">Select months to include</div>
+        <div class="check-actions">
+            <a onclick="toggleAllIn('ncffForm', true)">Select all</a>
+            <a onclick="toggleAllIn('ncffForm', false)">Deselect all</a>
+            <a onclick="toggleWithDataIn('ncffForm')">Months with data only</a>
+        </div>
+        <div class="month-grid">
+            {% for s in shipments %}
+            <label class="month-item">
+                <input type="checkbox" name="month_ids" value="{{ s.id }}"
+                       data-has-data="{{ 'true' if s.has_data else 'false' }}"
+                       {{ 'checked' if s.has_data else '' }}>
+                {{ s.month }}
+                <span class="sets-count">
+                    {% if s.total_sets %}{{ s.total_sets }} sets{% else %}no data{% endif %}
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-navy" onclick="return validateForm('ncffForm')">Download NCFF Report</button>
+    </form>
+</div>
+
+<script>
+/* ── Scoped month checkbox helpers ── */
+function toggleAllIn(formId, state) {
+    document.getElementById(formId).querySelectorAll('input[name="month_ids"]').forEach(function(cb) { cb.checked = state; });
+}
+function toggleWithDataIn(formId) {
+    document.getElementById(formId).querySelectorAll('input[name="month_ids"]').forEach(function(cb) {
+        cb.checked = (cb.dataset.hasData === 'true');
+    });
+}
+
+/* Backward-compatible global helpers for genForm */
+function toggleAll(state) { toggleAllIn('genForm', state); }
+function toggleWithData() { toggleWithDataIn('genForm'); }
+
+/* ── Validation ── */
+function validateForm(formId) {
+    var checked = document.getElementById(formId).querySelectorAll('input[name="month_ids"]:checked');
+    if (checked.length === 0) {
+        alert('Please select at least one month.');
+        return false;
+    }
+    return true;
+}
+function validateGen() { return validateForm('genForm'); }
+</script>
+{% endblock %}

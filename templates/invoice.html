@@ -1,0 +1,552 @@
+{% extends "base.html" %}
+
+{% block extra_styles %}
+/* ── Invoice Controls (screen only) ── */
+.invoice-controls h2 { color: #1F4E79; border-color: #1F4E79; }
+.controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+.ctrl-field label {
+    display: block;
+    font-size: 11px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 5px;
+}
+.ctrl-field input[type="text"],
+.ctrl-field input[type="date"] {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: Arial, sans-serif;
+}
+.month-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+.month-check-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #FFF3CD;
+    border: 1px solid #f0c040;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+}
+.month-check-label input[type="checkbox"] { cursor: pointer; }
+.btn-row { display: flex; gap: 12px; align-items: center; }
+.no-pending {
+    text-align: center;
+    padding: 40px;
+    color: #888;
+    font-size: 15px;
+}
+
+/* ── Invoice Document ── */
+.invoice-doc {
+    background: white;
+    border-radius: 10px;
+    padding: 48px 52px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+    max-width: 860px;
+    margin: 0 auto;
+}
+.inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 36px;
+    padding-bottom: 24px;
+    border-bottom: 3px solid #1F4E79;
+}
+.inv-logo { font-size: 22px; font-weight: bold; color: #1F4E79; }
+.inv-logo .sub { font-size: 12px; color: #888; font-weight: normal; margin-top: 2px; }
+.inv-meta { text-align: right; }
+.inv-meta .inv-num { font-size: 26px; font-weight: bold; color: #1F4E79; }
+.inv-meta .inv-date { font-size: 13px; color: #666; margin-top: 4px; }
+.inv-parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-bottom: 36px;
+}
+.inv-party .party-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #999;
+    margin-bottom: 6px;
+}
+.inv-party .party-name {
+    font-size: 14px;
+    font-weight: bold;
+    color: #222;
+    margin-bottom: 4px;
+}
+.inv-party .party-addr {
+    font-size: 13px;
+    color: #555;
+    line-height: 1.6;
+}
+.inv-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 24px;
+}
+.inv-table thead tr { border-bottom: 2px solid #1F4E79; }
+.inv-table th {
+    background: transparent;
+    color: #1F4E79;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 8px 10px;
+    text-align: left;
+}
+.inv-table th.num { text-align: right; }
+.inv-table td { padding: 9px 10px; border-bottom: 1px solid #f0f0f0; font-size: 13px; color: #333; }
+.inv-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-table tr.month-header td {
+    background: #f0f4f8;
+    font-weight: bold;
+    font-size: 12px;
+    color: #1F4E79;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: none;
+    padding: 6px 10px;
+}
+.inv-table tr.subtotal-row td {
+    border-top: 2px solid #1F4E79;
+    border-bottom: none;
+    font-weight: bold;
+    font-size: 14px;
+    padding-top: 12px;
+}
+.inv-table tr.tax-row td { border-bottom: 1px solid #eee; }
+.inv-table tr.total-row td {
+    border-top: 2px solid #1F4E79;
+    border-bottom: none;
+    font-weight: bold;
+    font-size: 16px;
+    color: #1F4E79;
+    padding-top: 12px;
+}
+.tax-input {
+    border: none;
+    border-bottom: 1px solid #aaa;
+    width: 110px;
+    text-align: right;
+    font-size: 13px;
+    font-family: Arial, sans-serif;
+    padding: 2px 4px;
+    background: transparent;
+}
+.inv-footer {
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px solid #eee;
+    font-size: 12px;
+    color: #aaa;
+    text-align: center;
+}
+.hidden-month { display: none; }
+
+/* ── Email Draft ── */
+.email-draft-card {
+    background: white;
+    border-radius: 10px;
+    padding: 32px 36px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+    max-width: 860px;
+    margin: 28px auto 0;
+}
+.email-draft-card h2 {
+    color: #1F4E79;
+    font-size: 16px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #1F4E79;
+}
+.email-draft-textarea {
+    width: 100%;
+    min-height: 400px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #333;
+    background: #fafafa;
+    resize: vertical;
+    white-space: pre;
+    overflow-x: auto;
+}
+.copy-btn {
+    margin-top: 12px;
+    padding: 8px 20px;
+    background: #1F4E79;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: Arial, sans-serif;
+}
+.copy-btn:hover { background: #163a5c; }
+.copy-btn.copied { background: #375623; }
+
+/* ── Print styles ── */
+@media print {
+    nav, .no-print { display: none !important; }
+    .page { padding: 0 !important; }
+    .invoice-doc {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 24px !important;
+    }
+    .tax-input {
+        border: none !important;
+        border-bottom: 1px solid #333 !important;
+    }
+}
+{% endblock %}
+
+{% block content %}
+<h1>Invoice Generator</h1>
+<p class="subtitle">Year 2 costs — pending uninvoiced months</p>
+
+{% if not pending %}
+<div class="card">
+    <div class="no-pending">
+        All months are invoiced. Nothing pending.
+        <br><br>
+        <a href="/shipments" class="btn btn-navy">View Shipments</a>
+    </div>
+</div>
+{% else %}
+
+{# ── Controls ── #}
+<div class="card invoice-controls no-print">
+    <h2>Invoice Settings</h2>
+    <form action="/invoice/save" method="POST" id="saveForm">
+        <div class="controls-grid">
+            <div class="ctrl-field">
+                <label>Invoice Number</label>
+                <input type="text" name="invoice_number" id="ctrl_invnum"
+                       placeholder="e.g. 1029" oninput="updateHeader()">
+            </div>
+            <div class="ctrl-field">
+                <label>Invoice Date</label>
+                <input type="date" name="invoice_date" id="ctrl_invdate" oninput="updateHeader()">
+            </div>
+        </div>
+
+        <div style="font-size:12px; color:#888; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
+            Include Months
+        </div>
+        <div class="month-checks">
+            {% for s in pending %}
+            <label class="month-check-label">
+                <input type="checkbox" name="month_ids" value="{{ s.id }}"
+                       data-month="{{ s.month }}"
+                       checked onchange="toggleMonth({{ s.id }}, this.checked)">
+                {{ s.month }}
+            </label>
+            {% endfor %}
+        </div>
+
+        <div class="btn-row">
+            <button type="submit" class="btn btn-navy"
+                    onclick="return confirmSave()">Save &amp; Mark as Invoiced</button>
+            <button type="button" class="btn btn-green" onclick="window.print()">Print Invoice</button>
+            <button type="button" class="btn btn-navy" onclick="downloadSummaryDoc()">Download Summary Doc</button>
+            <a href="/shipments" class="btn btn-gray">Cancel</a>
+        </div>
+    </form>
+</div>
+
+{# ── Invoice Document ── #}
+<div class="invoice-doc" id="invoiceDoc">
+
+    <div class="inv-header">
+        <div>
+            <div class="inv-logo">
+                Unite for Literacy
+                <div class="sub">3701 S. Mason Street, Fort Collins CO 80525</div>
+            </div>
+        </div>
+        <div class="inv-meta">
+            <div class="inv-num">INVOICE <span id="disp_invnum">#______</span></div>
+            <div class="inv-date">Date: <span id="disp_invdate">__________</span></div>
+        </div>
+    </div>
+
+    <div class="inv-parties">
+        <div class="inv-party">
+            <div class="party-label">From</div>
+            <div class="party-name">Unite for Literacy</div>
+            <div class="party-addr">
+                3701 S. Mason Street<br>
+                Fort Collins CO 80525
+            </div>
+        </div>
+        <div class="inv-party">
+            <div class="party-label">Bill To</div>
+            <div class="party-name">Nebraska Children and Families Foundation</div>
+            <div class="party-addr">
+                215 Centennial Mall South Ste. 200<br>
+                Lincoln NE 68508
+            </div>
+        </div>
+    </div>
+
+    <table class="inv-table">
+        <thead>
+            <tr>
+                <th>Description</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Amount</th>
+            </tr>
+        </thead>
+        <tbody id="inv-body">
+            {% set ns = namespace(subtotal=0, ta_hrs=0) %}
+
+            {% for s in pending %}
+            {% set pps   = s.price_per_set or 84.0 %}
+            {% set cost2 = s.cost_yr2 %}
+            {% set ship2 = s.shipping_yr2 %}
+            {% set eo_shipping = extras_by_month.get(s.id, [])|sum(attribute='shipping') %}
+            {% set combined_ship = ship2 + eo_shipping %}
+            {% set ns.ta_hrs = ns.ta_hrs + (s.ta_hrs_yr2 or 0) %}
+
+            <tr class="month-header month-{{ s.id }}">
+                <td colspan="4">{{ s.month }}</td>
+            </tr>
+
+            {% if s.sets_yr2 > 0 %}
+            {% set ns.subtotal = ns.subtotal + cost2 %}
+            <tr class="month-{{ s.id }}">
+                <td>&nbsp;&nbsp;&nbsp;Monthly Book Sets — {{ s.month }} ({{ s.sets_yr2 }} sets)</td>
+                <td class="num">{{ s.sets_yr2 }}</td>
+                <td class="num">${{ '%.2f'|format(pps) }}</td>
+                <td class="num">{{ cost2|currency }}</td>
+            </tr>
+            {% endif %}
+
+            {% for eo in extras_by_month.get(s.id, []) %}
+            {% set eo_amount = (eo.quantity or 0) * (eo.unit_price or 0) %}
+            {% set ns.subtotal = ns.subtotal + eo_amount %}
+            <tr class="month-{{ s.id }}">
+                <td>&nbsp;&nbsp;&nbsp;{{ eo.description }} — {{ s.month }}</td>
+                <td class="num">{{ eo.quantity|int }}</td>
+                <td class="num">{{ eo.unit_price|currency }}</td>
+                <td class="num">{{ eo_amount|currency }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if combined_ship > 0 %}
+            {% set ns.subtotal = ns.subtotal + combined_ship %}
+            <tr class="month-{{ s.id }}">
+                <td>&nbsp;&nbsp;&nbsp;Shipping and Handling — {{ s.month }}</td>
+                <td class="num">1</td>
+                <td class="num">{{ combined_ship|currency }}</td>
+                <td class="num">{{ combined_ship|currency }}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+
+            {% set ta_cost = ns.ta_hrs * ta_rate %}
+            {% if ns.ta_hrs > 0 %}
+            {% set ns.subtotal = ns.subtotal + ta_cost %}
+            <tr class="month-header">
+                <td colspan="4">Technical Assistance</td>
+            </tr>
+            <tr>
+                <td>&nbsp;&nbsp;&nbsp;Technical Assistance Hours</td>
+                <td class="num">{{ ns.ta_hrs|int }}</td>
+                <td class="num">${{ '%.2f'|format(ta_rate) }}/hr</td>
+                <td class="num">{{ ta_cost|currency }}</td>
+            </tr>
+            {% endif %}
+
+            <tr class="subtotal-row">
+                <td colspan="3" style="text-align:right;">Subtotal</td>
+                <td class="num" id="disp_subtotal">{{ ns.subtotal|currency }}</td>
+            </tr>
+            <tr class="tax-row">
+                <td colspan="3" style="text-align:right;">Nebraska State Sales Tax</td>
+                <td class="num">
+                    <input class="tax-input" type="number" id="tax_state" step="0.01" min="0"
+                           placeholder="0.00" oninput="updateTotal()">
+                </td>
+            </tr>
+            <tr class="tax-row">
+                <td colspan="3" style="text-align:right;">City / Local Sales Tax</td>
+                <td class="num">
+                    <input class="tax-input" type="number" id="tax_city" step="0.01" min="0"
+                           placeholder="0.00" oninput="updateTotal()">
+                </td>
+            </tr>
+            <tr class="total-row">
+                <td colspan="3" style="text-align:right;">TOTAL DUE</td>
+                <td class="num" id="disp_total">{{ ns.subtotal|currency }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="inv-footer">
+        Unite for Literacy &bull; 3701 S. Mason Street, Fort Collins CO 80525 &bull; unitedforliteracy.org
+    </div>
+</div>
+
+{# ── Email Draft ── #}
+<div class="email-draft-card no-print">
+    <h2>Email Draft for Accountant</h2>
+    <textarea class="email-draft-textarea" id="emailDraft" readonly>{% autoescape false -%}
+Hi Chris,
+
+Could you please create an invoice for NCFF with the following details:
+
+{%- set ens = namespace(subtotal=0, ta_hrs=0) -%}
+{%- set lines = [] -%}
+{%- for s in pending -%}
+{%- set pps = s.price_per_set or 84.0 -%}
+{%- set cost2 = s.cost_yr2 -%}
+{%- set ship2 = s.shipping_yr2 -%}
+{%- set eo_shipping = extras_by_month.get(s.id, [])|sum(attribute='shipping') -%}
+{%- set combined_ship = ship2 + eo_shipping -%}
+{%- set ens.ta_hrs = ens.ta_hrs + (s.ta_hrs_yr2 or 0) -%}
+{%- if s.sets_yr2 > 0 -%}
+{%- set ens.subtotal = ens.subtotal + cost2 -%}
+{%- if lines.append({'desc': 'Monthly Book Sets — ' + s.month + ' (' + s.sets_yr2|string + ' sets)', 'qty': s.sets_yr2|string, 'price': '$' + '%.2f'|format(pps), 'amount': '$' + '%.2f'|format(cost2)}) -%}{%- endif -%}
+{%- endif -%}
+{%- for eo in extras_by_month.get(s.id, []) -%}
+{%- set eo_amount = (eo.quantity or 0) * (eo.unit_price or 0) -%}
+{%- set ens.subtotal = ens.subtotal + eo_amount -%}
+{%- if lines.append({'desc': eo.description + ' — ' + s.month, 'qty': eo.quantity|int|string, 'price': '$' + '%.2f'|format(eo.unit_price or 0), 'amount': '$' + '%.2f'|format(eo_amount)}) -%}{%- endif -%}
+{%- endfor -%}
+{%- if combined_ship > 0 -%}
+{%- set ens.subtotal = ens.subtotal + combined_ship -%}
+{%- if lines.append({'desc': 'Shipping and Handling — ' + s.month, 'qty': '1', 'price': '$' + '%.2f'|format(combined_ship), 'amount': '$' + '%.2f'|format(combined_ship)}) -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if ens.ta_hrs > 0 -%}
+{%- set ta_cost = ens.ta_hrs * ta_rate -%}
+{%- set ens.subtotal = ens.subtotal + ta_cost -%}
+{%- if lines.append({'desc': 'Technical Assistance Hours', 'qty': ens.ta_hrs|int|string, 'price': '$' + '%.2f'|format(ta_rate) + '/hr', 'amount': '$' + '%.2f'|format(ta_cost)}) -%}{%- endif -%}
+{%- endif -%}
+{%- set col1 = [44] -%}{%- set col2 = [6] -%}{%- set col3 = [12] -%}{%- set col4 = [12] -%}
+{%- for l in lines -%}
+{%- if l.desc|length > col1[0] -%}{%- if col1.append(l.desc|length) -%}{%- endif -%}{%- if col1.pop(0) is not none -%}{%- endif -%}{%- endif -%}
+{%- endfor -%}
+{%- set w1 = col1[0] -%}{%- set w2 = col2[0] -%}{%- set w3 = col3[0] -%}{%- set w4 = col4[0] %}
+{{ '%-*s  %-*s  %-*s  %*s'|format(w1, 'Description', w2, 'QTY', w3, 'Unit Price', w4, 'Amount') }}
+{{ '-' * w1 }}  {{ '-' * w2 }}  {{ '-' * w3 }}  {{ '-' * w4 }}
+{%- for l in lines %}
+{{ '%-*s  %*s  %*s  %*s'|format(w1, l.desc, w2, l.qty, w3, l.price, w4, l.amount) }}
+{%- endfor %}
+{{ '-' * w1 }}  {{ '-' * w2 }}  {{ '-' * w3 }}  {{ '-' * w4 }}
+{{ '%-*s  %*s  %*s  %*s'|format(w1, 'Subtotal', w2, '', w3, '', w4, '$' + '%.2f'|format(ens.subtotal)) }}
+{{ '%-*s  %*s  %*s  %*s'|format(w1, 'TOTAL DUE', w2, '', w3, '', w4, '') }}
+
+I attached a spreadsheet to help with calculating taxes. Let me know if you need any other information.
+
+Thanks,
+Nick{% endautoescape %}</textarea>
+    <button class="copy-btn" id="copyEmailBtn" onclick="copyEmail()">Copy to Clipboard</button>
+</div>
+{% endif %}
+
+<script>
+const subtotal = {{ ns.subtotal if pending else 0 }};
+
+function updateHeader() {
+    var num  = document.getElementById('ctrl_invnum').value || '#______';
+    var date = document.getElementById('ctrl_invdate').value || '__________';
+    document.getElementById('disp_invnum').textContent  = num.startsWith('#') ? num : '#' + num;
+    document.getElementById('disp_invdate').textContent = date;
+}
+
+function updateTotal() {
+    var state = parseFloat(document.getElementById('tax_state').value) || 0;
+    var city  = parseFloat(document.getElementById('tax_city').value)  || 0;
+    var total = subtotal + state + city;
+    document.getElementById('disp_total').textContent = formatCurrency(total);
+}
+
+function formatCurrency(n) {
+    return '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function toggleMonth(id, visible) {
+    document.querySelectorAll('.month-' + id).forEach(function(row) {
+        row.style.display = visible ? '' : 'none';
+    });
+}
+
+function confirmSave() {
+    var num = document.getElementById('ctrl_invnum').value.trim();
+    if (!num) { alert('Please enter an invoice number before saving.'); return false; }
+    var checked = document.querySelectorAll('input[name="month_ids"]:checked');
+    if (checked.length === 0) { alert('No months selected.'); return false; }
+    var months = [];
+    checked.forEach(function(cb) { months.push(cb.dataset.month); });
+    var msg = 'This will mark the following months as invoiced:\n\n'
+        + months.join(', ') + '\n\n'
+        + 'Invoice #: ' + num + '\n\n'
+        + 'This action cannot be undone. Continue?';
+    return confirm(msg);
+}
+
+/* ── Email draft helpers ── */
+function copyEmail() {
+    var el = document.getElementById('emailDraft');
+    if (!el) return;
+    navigator.clipboard.writeText(el.value).then(function() {
+        var btn = document.getElementById('copyEmailBtn');
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(function() {
+            btn.textContent = 'Copy to Clipboard';
+            btn.classList.remove('copied');
+        }, 2000);
+    });
+}
+
+function downloadSummaryDoc() {
+    var form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/invoice/summary-doc';
+    form.style.display = 'none';
+    // Invoice number
+    var inp = document.createElement('input');
+    inp.name = 'invoice_number';
+    inp.value = document.getElementById('ctrl_invnum').value;
+    form.appendChild(inp);
+    // Checked month IDs
+    document.querySelectorAll('input[name="month_ids"]:checked').forEach(function(cb) {
+        var h = document.createElement('input');
+        h.name = 'month_ids';
+        h.value = cb.value;
+        form.appendChild(h);
+    });
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>CLSD Budget Tracker</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            min-height: 100vh;
+        }
+
+        /* ── Navigation ── */
+        nav {
+            background: #1F4E79;
+            padding: 0 28px;
+            display: flex;
+            align-items: center;
+            height: 52px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        nav .brand {
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            margin-right: 28px;
+            text-decoration: none;
+            letter-spacing: 0.3px;
+        }
+        nav a.nav-link {
+            color: rgba(255,255,255,0.72);
+            text-decoration: none;
+            font-size: 14px;
+            padding: 0 14px;
+            height: 52px;
+            display: inline-flex;
+            align-items: center;
+            border-bottom: 3px solid transparent;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        nav a.nav-link:hover { color: white; }
+        nav a.nav-link.active { color: white; border-bottom-color: #5BA4CF; }
+
+        /* ── Page wrapper ── */
+        .page {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 32px 20px 48px;
+        }
+
+        /* ── Typography ── */
+        h1 { color: #1F4E79; font-size: 26px; margin-bottom: 4px; }
+        .subtitle { color: #777; font-size: 14px; margin-bottom: 28px; }
+
+        h2 {
+            font-size: 17px;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid;
+        }
+        .yr1 h2 { color: #1F4E79; border-color: #1F4E79; }
+        .yr2 h2 { color: #375623; border-color: #375623; }
+
+        /* ── Cards ── */
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.09);
+        }
+
+        /* ── Tables ── */
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            padding: 9px 10px;
+            text-align: left;
+            font-size: 12px;
+            color: white;
+            white-space: nowrap;
+        }
+        td {
+            padding: 9px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        tr:last-child td { border-bottom: none; }
+
+        /* ── Buttons ── */
+        .btn {
+            display: inline-block;
+            padding: 7px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: Arial, sans-serif;
+            text-decoration: none;
+            line-height: 1.4;
+        }
+        .btn-navy   { background: #1F4E79; color: white; }
+        .btn-green  { background: #375623; color: white; }
+        .btn-orange { background: #C96A10; color: white; }
+        .btn-gray   { background: #7f8c8d; color: white; }
+        .btn-sm     { padding: 4px 10px; font-size: 12px; }
+        .btn:hover  { opacity: 0.88; }
+
+        /* ── Progress bars ── */
+        .progress-section { margin-top: 6px; }
+        .progress-row { margin-bottom: 12px; }
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 4px;
+        }
+        .progress-label span:last-child { color: #999; font-size: 12px; }
+        .progress-bar {
+            height: 8px;
+            background: #e8e8e8;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+        .fill-blue    { background: #1F4E79; }
+        .fill-green   { background: #375623; }
+        .fill-warning { background: #c0392b; }
+
+        /* ── Flash message ── */
+        .flash-banner {
+            position: fixed;
+            top: 62px;
+            right: 20px;
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            padding: 11px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            z-index: 150;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+        }
+
+        /* ── Forms ── */
+        .form-row { display: flex; gap: 8px; align-items: center; }
+        .form-row input, .form-row select {
+            padding: 5px 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 13px;
+            font-family: Arial, sans-serif;
+        }
+
+        {% block extra_styles %}{% endblock %}
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <nav>
+        <a class="brand" href="/">CLSD Tracker</a>
+        <a href="/" class="nav-link {{ 'active' if request.endpoint == 'home' else '' }}">Dashboard</a>
+        <a href="/shipments" class="nav-link {{ 'active' if request.endpoint == 'shipments' else '' }}">Shipments</a>
+        <a href="/invoice" class="nav-link {{ 'active' if request.endpoint == 'invoice' else '' }}">Invoice</a>
+        <a href="/import" class="nav-link {{ 'active' if request.endpoint == 'import_page' else '' }}">Import</a>
+        <a href="/report" class="nav-link {{ 'active' if request.endpoint == 'report' else '' }}">Report</a>
+    </nav>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <div class="flash-banner" id="flashBanner">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="page">
+        {% block content %}{% endblock %}
+    </div>
+    <script>
+    var fb = document.getElementById('flashBanner');
+    if (fb) {
+        setTimeout(function() { fb.style.opacity = '0'; }, 3000);
+        setTimeout(function() { fb.style.display = 'none'; }, 3500);
+    }
+    </script>
+</body>
+</html>
